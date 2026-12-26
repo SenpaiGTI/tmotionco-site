@@ -95,8 +95,16 @@
       target = $('#artist-request');
     }
     if (active === 'games' && project === 'field-guide') target = $('#field-guide');
-    if (active === 'services' && ['marketing', 'plans'].includes(project)) {
+    if (active === 'services' && ['marketing', 'plans', 'video'].includes(project)) {
       target = document.getElementById('service-' + project);
+    }
+    if (active === 'quote' && project) {
+      const preset = [...quoteService.options].find(option => option.dataset.project === project);
+      if (preset) {
+        quoteService.value = preset.value;
+        $('#q-budget').value = 'One-time project only';
+        form.dispatchEvent(new Event('input'));
+      }
     }
     const label = active === 'games' ? 'Fort Garceno | Games' :
       active === 'artists' ? (requests.has(project) ? $('#request-title').textContent : 'Artist management & booking') :
@@ -164,6 +172,12 @@
   });
 
   const form = $('#quote-form');
+  const quoteService = $('#q-service');
+  quoteService.addEventListener('change', () => {
+    const preset = quoteService.selectedOptions[0].dataset.project;
+    if (preset) $('#q-budget').value = 'One-time project only';
+    if (active === 'quote') history.replaceState(history.state, '', preset ? '#quote/' + preset : '#quote');
+  });
   const quoteStatus = $('#quote-status');
   const email = 'ethanjtrevino@tmotionco.com';
   function draft() {
