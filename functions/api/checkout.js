@@ -6,6 +6,9 @@ function reply(data, status = 200) {
 }
 
 export async function onRequestPost({ request, env }) {
+  if (!env.PRINTIFY_API_TOKEN || !env.STRIPE_SECRET_KEY) {
+    return reply({ error: "Checkout is unavailable." }, 503);
+  }
   let input;
   try {
     input = await request.json();
@@ -28,7 +31,7 @@ export async function onRequestPost({ request, env }) {
       if (!shops.ok) throw new Error("Shop unavailable");
       shopId = (await shops.json())[0]?.id;
     }
-    if (!shopId || !env.STRIPE_SECRET_KEY) throw new Error("Checkout unavailable");
+    if (!shopId) throw new Error("Checkout unavailable");
 
     // Recheck against the individual product, even if the catalog is cached.
     const response = await fetch(`${PRINTIFY}/shops/${shopId}/products/${productId}.json`, { headers });
