@@ -30,8 +30,20 @@ function buildVariantImageMap(images) {
   return { byVariant, defaultImg };
 }
 
-export async function onRequestGet({ env }) {
+export async function onRequestGet({ request, env }) {
   try {
+    // Pages previews without provider keys may show the public catalog.
+    // Never forward preview headers or shopper data, or recurse on the live host.
+    if (!env.PRINTIFY_API_TOKEN && request && new URL(request.url).hostname.endsWith(".tmotionco.pages.dev")) {
+      const live = await fetch("https://tmotionco.com/api/products", { redirect: "error" });
+      if (!live.ok) throw new Error("Catalog unavailable");
+      const { products } = await live.json();
+      if (!Array.isArray(products)) throw new Error("Unexpected catalog");
+      return Response.json({ products, previewOnly: true }, {
+        headers: { "Cache-Control": "public, max-age=120" }
+      });
+    }
+    if (!env.PRINTIFY_API_TOKEN) throw new Error("Catalog not configured");
     const shopId = await getShopId(env);
     const res = await fetch(`${PRINTIFY_BASE}/shops/${shopId}/products.json`, {
       headers: { Authorization: `Bearer ${env.PRINTIFY_API_TOKEN}` },
