@@ -31,11 +31,12 @@ function buildVariantImageMap(images) {
 }
 
 export async function onRequestGet({ request, env }) {
+  const preview = request && new URL(request.url).hostname.endsWith(".tmotionco.pages.dev");
   try {
     // Pages previews without provider keys may show the public catalog.
     // Never forward preview headers or shopper data, or recurse on the live host.
-    if (!env.PRINTIFY_API_TOKEN && request && new URL(request.url).hostname.endsWith(".tmotionco.pages.dev")) {
-      const live = await fetch("https://tmotionco.com/api/products", { redirect: "error" });
+    if (preview && (!env.PRINTIFY_API_TOKEN || !env.STRIPE_SECRET_KEY)) {
+      const live = await fetch("https://tmotionco.com/api/products");
       if (!live.ok) return Response.json({ error: "Public catalog unavailable." }, { status: 503 });
       const { products } = await live.json();
       if (!Array.isArray(products)) throw new Error("Unexpected catalog");
@@ -89,7 +90,7 @@ export async function onRequestGet({ request, env }) {
     });
   } catch {
     return Response.json({ error: "Store temporarily unavailable." }, {
-      status: 502, headers: { "Cache-Control": "no-store" }
+      status: preview && !env.PRINTIFY_API_TOKEN ? 503 : 502, headers: { "Cache-Control": "no-store" }
     });
   }
 }
