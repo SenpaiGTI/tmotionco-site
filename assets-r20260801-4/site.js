@@ -88,6 +88,11 @@
       for (const button of all('.load-feed[aria-expanded="true"]')) button.click();
     }
     if (active === 'home' && !painted) paintTrails();
+    // Load the booking page on first visit and preserve it across in-site navigation.
+    if (active === 'contact') {
+      const booking = page.querySelector('#booking-template');
+      if (booking) booking.replaceWith(booking.content);
+    }
     if (active === 'clients' && project) target = document.getElementById('project-' + project);
     if (active === 'artists' && project === 'roster') target = $('#roster');
     if (active === 'artists' && requests.has(project)) {
