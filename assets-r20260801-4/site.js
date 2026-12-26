@@ -49,7 +49,7 @@
   // Animate only on entry. The default, hidden-page and no-observer states are readable.
   const observer = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
     for (const { isIntersecting, target } of entries) {
-      if (target === home.querySelector('.hero')) {
+      if (target.classList.contains('hero')) {
         home.classList.toggle('offstage', !isIntersecting);
       } else if (isIntersecting) {
         target.classList.add('arrived');
@@ -76,6 +76,9 @@
     }
     let target;
     if (active !== 'games') film.pause();
+    if (active !== 'clients') {
+      for (const button of all('.load-feed[aria-expanded="true"]')) button.click();
+    }
     if (active === 'home' && !painted) paintTrails();
     if (active === 'clients' && project) target = document.getElementById('project-' + project);
     if (active === 'artists' && requests.has(project)) {
@@ -97,7 +100,7 @@
     }
     updateBars();
     if (active === 'merch' && !merchModule) {
-      merchModule = import('./merch.js?v=4').catch(() => {
+      merchModule = import('./merch.js?v=20261226.3').catch(() => {
         merchModule = null;
         $('#merch-status').textContent = 'Store unavailable. Select Merch to try again.';
       });
@@ -199,16 +202,25 @@
     ['production', 'Tell us about your artist, upcoming release, media needs and timeline.'],
     ['shows', 'Share an artist name, music link, target cities and available dates.']
   ]);
+  const notes = new Map();
+  let previousType;
   function chooseRequest(type) {
+    const details = $('#request-details');
+    if (previousType && previousType !== type) {
+      notes.set(previousType, details.value);
+      details.value = notes.get(type) || '';
+    }
+    previousType = type;
     inquiry.value = type;
     const fields = $('#event-fields');
     fields.hidden = fields.disabled = type !== 'booking';
     $('#request-title').textContent = inquiry.selectedOptions[0].textContent;
-    $('#request-details').placeholder = requests.get(type);
+    details.placeholder = requests.get(type);
     $('#artist-status').classList.remove('show');
   }
   inquiry.addEventListener('change', () => {
     chooseRequest(inquiry.value);
+    document.title = $('#request-title').textContent + ' | Trevino Motion Co.';
     history.replaceState(history.state, '', '#artists/' + inquiry.value);
   });
   attachDraft(artistForm, $('#artist-status'), $('#copy-artist'), () => {
@@ -264,22 +276,24 @@
   });
   film.addEventListener('playing', () => { filmStatus.textContent = ''; });
 
-  const spotlights = $('.spotlights');
-  function loadPosters() {
-    for (const image of spotlights.querySelectorAll('img[data-src]')) {
-      image.src = image.dataset.src;
-      image.removeAttribute('data-src');
-    }
+  // Only fetch work as the visitor approaches it. The reel also resolves
+  // deferred sources itself when played before scrolling the homepage.
+  function loadImage(image) {
+    if (!image.dataset.src) return;
+    image.src = image.dataset.src;
+    image.removeAttribute('data-src');
   }
+  const images = all('img[data-src]');
   if ('IntersectionObserver' in window) {
     const posters = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) {
-        loadPosters();
-        posters.disconnect();
+      for (const {target, isIntersecting} of entries) {
+        if (!isIntersecting) continue;
+        loadImage(target);
+        posters.unobserve(target);
       }
-    },{rootMargin:'240px'});
-    posters.observe(spotlights);
-  } else loadPosters();
+    }, {rootMargin:'48px'});
+    images.forEach(image => posters.observe(image));
+  } else images.forEach(loadImage);
 
   // Paint the light trails once at the appropriate aspect ratio. Movement uses
   // CSS transforms, with no canvas redraws or layout reads on scroll or pointermove.
@@ -400,6 +414,7 @@
         const image = $(selector).cloneNode();
         image.className = '';
         image.loading = 'eager';
+        loadImage(image);
         scene.append(image);
       } else heading.append(detail);
       screen.replaceChildren(scene);
@@ -437,6 +452,12 @@
   }
   function openViewer(asReel, start = 0) {
     reel = asReel;
+    if (reel) {
+      for (const image of all('.poster img')) {
+        image.loading = 'eager';
+        loadImage(image);
+      }
+    }
     index = start;
     viewer.classList.toggle('reel', reel);
     $('#viewer-title').textContent = reel ? 'Studio reel' : 'Client work';
