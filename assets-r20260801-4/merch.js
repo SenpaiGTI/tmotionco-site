@@ -15,8 +15,9 @@
   async function request(path, options) {
     const signal = typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(20000) : undefined;
     const response = await fetch(path, { ...options, signal });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
     const data = await response.json();
-    if (!response.ok || data.error) throw new Error(data.error || 'Store unavailable');
+    if (data.error) throw new Error(data.error || 'Store unavailable');
     return data;
   }
 
@@ -107,9 +108,15 @@
         banner.replaceChildren('Catalog preview only. ', shop, ' to purchase.');
       }
       status.textContent = available.length ? '' : 'No products available right now. Check back soon.';
-    } catch {
+    } catch (error) {
       loaded = false;
       status.textContent = 'Store temporarily unavailable.';
+      if (location.hostname.endsWith('.tmotionco.pages.dev')) {
+        const code = /^HTTP \d{3}$/.test(error.message) ? error.message : error.name;
+        const shop = element('a', 'text-link', 'Visit the live shop');
+        shop.href = 'https://tmotionco.com/#merch';
+        status.replaceChildren('Preview catalog unavailable (' + code + '). ', shop);
+      }
       const retry = element('button', 'btn-outline', 'Try again');
       retry.addEventListener('click', loadProducts, {once: true});
       grid.replaceChildren(retry);
