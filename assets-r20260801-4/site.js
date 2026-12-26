@@ -59,7 +59,7 @@
   }, { rootMargin: '0px 0px 24px' }) : null;
   observer?.observe($('.hero'));
   for (const section of all('.reveal, .client-card, .cr-grid, .social-feed-section')) {
-    if (!section.querySelector(".client-card")) observer?.observe(section);
+    if (!section.querySelector('.client-card')) observer?.observe(section);
   }
 
   function route(moveFocus = true) {
@@ -74,8 +74,18 @@
       if (current) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
-    const target = active === 'clients' && project && document.getElementById('project-' + project);
-    const label = target ? target.querySelector('h3').textContent :
+    let target;
+    if (active !== 'games') film.pause();
+    if (active === 'home' && !painted) paintTrails();
+    if (active === 'clients' && project) target = document.getElementById('project-' + project);
+    if (active === 'artists' && requests.has(project)) {
+      chooseRequest(project);
+      target = $('#artist-request');
+    }
+    if (active === 'games' && project === 'field-guide') target = $('#field-guide');
+    const label = active === 'games' ? 'Fort Garceno | Games' :
+      active === 'artists' ? (target ? $('#request-title').textContent : 'Artists | CHAMPYON') :
+      target ? target.querySelector('h3').textContent :
       $('nav [data-link="' + active + '"]:not(.brand)')?.textContent || page.querySelector('h2')?.textContent;
     document.title = active === 'home' ? defaultTitle : label + ' | Trevino Motion Co.';
     menu(false);
@@ -154,30 +164,128 @@
     ].join('\n');
     return { subject, body };
   }
-  function feedback(message) {
-    quoteStatus.textContent = message;
-    quoteStatus.classList.add('show');
-  }
-  form.addEventListener('submit', event => {
-    event.preventDefault();
-    const { subject, body } = draft();
-    feedback('Send the draft in your email app. If it didn’t open, copy the request and email ' + email + '.');
-    location.href = 'mailto:' + email + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
-  });
-  $('#copy-quote').addEventListener('click', async () => {
-    if (!form.reportValidity()) return;
-    const {subject, body} = draft();
-    try {
-      await navigator.clipboard.writeText(subject + '\n\n' + body);
-      feedback('Copied. Paste your request into an email to ' + email + '.');
-    } catch {
-      feedback('Copy unavailable. Open the email draft or write to ' + email + '.');
+
+  function attachDraft(target, status, copy, build) {
+    function feedback(message) {
+      status.textContent = message;
+      status.classList.toggle('show', Boolean(message));
     }
+    target.addEventListener('input', () => feedback(''));
+    target.addEventListener('submit', event => {
+      event.preventDefault();
+      const { subject, body } = build();
+      feedback('Send the draft in your email app. If it didn’t open, copy the request and email ' + email + '.');
+      location.href = 'mailto:' + email + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+    });
+    copy.addEventListener('click', async () => {
+      if (!target.reportValidity()) return;
+      const { subject, body } = build();
+      try {
+        await navigator.clipboard.writeText(subject + '\n\n' + body);
+        feedback('Copied. Paste your request into an email to ' + email + '.');
+      } catch {
+        feedback('Copy unavailable. Open the email draft or write to ' + email + '.');
+      }
+    });
+  }
+  attachDraft(form, quoteStatus, $('#copy-quote'), draft);
+
+  const artistForm = $('#artist-form');
+  const inquiry = $('#artist-type');
+  const requests = new Map([
+    ['booking', 'Describe the event, lineup and expected attendance.'],
+    ['media', 'Include the outlet, interview or press request, and deadline.'],
+    ['management', 'Tell us your artist name, share a music link and describe your goals.'],
+    ['production', 'Tell us about your artist, upcoming release, media needs and timeline.'],
+    ['shows', 'Share an artist name, music link, target cities and available dates.']
+  ]);
+  function chooseRequest(type) {
+    inquiry.value = type;
+    const fields = $('#event-fields');
+    fields.hidden = fields.disabled = type !== 'booking';
+    $('#request-title').textContent = inquiry.selectedOptions[0].textContent;
+    $('#request-details').placeholder = requests.get(type);
+    $('#artist-status').classList.remove('show');
+  }
+  inquiry.addEventListener('change', () => {
+    chooseRequest(inquiry.value);
+    history.replaceState(history.state, '', '#artists/' + inquiry.value);
   });
+  attachDraft(artistForm, $('#artist-status'), $('#copy-artist'), () => {
+    const data = new FormData(artistForm);
+    const subject = inquiry.selectedOptions[0].textContent;
+    const lines = [subject, '', 'Contact: ' + data.get('name'), 'Email: ' + data.get('email')];
+    if (data.get('type') === 'booking') lines.push(
+      'Proposed date: ' + data.get('date'), 'Venue and city: ' + data.get('venue'),
+      'Offer: ' + data.get('offer'), 'Set length: ' + (data.get('set') || 'To discuss')
+    );
+    return { subject, body: lines.concat('', data.get('details')).join('\n') };
+  });
+  chooseRequest(inquiry.value);
+
+  // The short silent H.264 preview is stored as a text asset. Fetch and decode
+  // only after explicit play, keeping the homepage and still gallery video-free.
+  const film = $('#prologue-film');
+  const filmButton = $('#show-clip');
+  const filmStatus = $('#film-status');
+  let filmURL;
+  function filmError() {
+    if (filmURL) URL.revokeObjectURL(filmURL);
+    filmURL = null;
+    film.removeAttribute('src');
+    film.hidden = true;
+    filmButton.hidden = false;
+    filmStatus.textContent = 'The cinematic could not load. Select Play cinematic to try again.';
+  }
+  film.addEventListener('error', filmError);
+  filmButton.addEventListener('click', async () => {
+    filmButton.disabled = true;
+    filmStatus.textContent = 'Loading cinematic…';
+    try {
+      const response = await fetch('bus-six.mp4.b64');
+      if (!response.ok) throw Error('Video unavailable');
+      const binary = atob(await response.text());
+      const bytes = new Uint8Array(binary.length);
+      for (let i=0; i<bytes.length; i++) bytes[i] = binary.charCodeAt(i);
+      filmURL = URL.createObjectURL(new Blob([bytes], {type:'video/mp4'}));
+      film.src = filmURL;
+      film.hidden = false;
+      filmButton.hidden = true;
+      filmStatus.textContent = '';
+      if (active === 'games' && !document.hidden) {
+        film.focus({preventScroll:true});
+        await film.play().catch(error => {
+          if (error.name === 'NotAllowedError') filmStatus.textContent = 'Press Play in the video controls.';
+          else if (error.name !== 'AbortError') throw error;
+        });
+      }
+    } catch { filmError(); }
+    finally { filmButton.disabled = false; }
+  });
+  film.addEventListener('playing', () => { filmStatus.textContent = ''; });
+
+  const spotlights = $('.spotlights');
+  function loadPosters() {
+    for (const image of spotlights.querySelectorAll('img[data-src]')) {
+      image.src = image.dataset.src;
+      image.removeAttribute('data-src');
+    }
+  }
+  if ('IntersectionObserver' in window) {
+    const posters = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        loadPosters();
+        posters.disconnect();
+      }
+    },{rootMargin:'240px'});
+    posters.observe(spotlights);
+  } else loadPosters();
 
   // Paint the light trails once at the appropriate aspect ratio. Movement uses
   // CSS transforms, with no canvas redraws or layout reads on scroll or pointermove.
+  let painted = false;
   function paintTrails() {
+    painted = true;
     const canvas = $('#trails');
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
@@ -241,7 +349,10 @@
     copy.setAttribute('aria-hidden','true');
     marquee.append(copy);
   }
-  matchMedia('(max-width:800px)').addEventListener('change',paintTrails);
+  matchMedia('(max-width:800px)').addEventListener('change', () => {
+    painted = false;
+    if (active === 'home') paintTrails();
+  });
 
   // One focus-trapped native dialog for the gallery and the timed studio reel.
   const screen = $('.screen');
@@ -278,6 +389,7 @@
       const [style, title, label, selector] = slides[index];
       const scene = document.createElement('div');
       scene.className = 'scene ' + style;
+      if (playing === false) scene.classList.add('resting');
       const heading = document.createElement('h2');
       const detail = document.createElement(selector ? 'small' : 'em');
       detail.textContent = label;
@@ -313,6 +425,7 @@
   function playback(on) {
     cancelAnimationFrame(frame);
     playing = on;
+    if (!on) screen.querySelector('.scene')?.classList.add('resting');
     viewer.classList.toggle('paused-scene', !on);
     play.classList.toggle('playing', on);
     play.setAttribute('aria-label', on ? 'Pause reel' : 'Play reel');
@@ -330,8 +443,9 @@
     play.hidden = !reel;
     zoom.hidden = reel;
     viewer.showModal();
+    playing = reel && !reduced.matches && !home.classList.contains('still');
     draw();
-    playback(reel && !reduced.matches && !home.classList.contains('still'));
+    playback(playing);
   }
   function step(by) {
     const count = reel ? slides.length : shots.length;
@@ -392,11 +506,10 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       playback(false);
-      $('#maggot-video')?.pause();
+      film.pause();
     }
   });
   route(false);
-  paintTrails();
 })();
 
 /* Temporary, local-only QA readout on Cloudflare preview deployments. */
