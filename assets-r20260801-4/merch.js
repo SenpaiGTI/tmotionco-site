@@ -1,170 +1,119 @@
-(function () {
-  var grid = document.getElementById('merch-grid');
-  var status = document.getElementById('merch-status');
-  var loaded = false;
+(() => {
+  const grid = document.getElementById('merch-grid');
+  const status = document.getElementById('merch-status');
+  const banner = document.getElementById('merch-banner');
+  const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+  let loaded = false;
 
-  function money(cents) {
-    return '$' + (cents / 100).toFixed(2);
+  function element(tag, className, text = '') {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.textContent = text;
+    return node;
   }
 
-  function showBanner(kind, text) {
-    var el = document.getElementById('merch-banner');
-    if (!el) return;
-    el.className = 'merch-banner show ' + kind;
-    el.textContent = text;
+  async function request(path, options) {
+    const response = await fetch(path, { ...options, signal: AbortSignal.timeout(20000) });
+    const data = await response.json();
+    if (!response.ok || data.error) throw new Error(data.error || 'Store unavailable');
+    return data;
   }
 
-  function renderSkeletons(count) {
-    grid.innerHTML = '';
-    for (var i = 0; i < count; i++) {
-      var s = document.createElement('div');
-      s.className = 'merch-card merch-skeleton';
-      s.innerHTML = '<div class="merch-skel-img"></div><div class="merch-card-body">' +
-        '<div class="merch-skel-line" style="width:80%"></div>' +
-        '<div class="merch-skel-line" style="width:50%;height:38px;border-radius:10px;"></div>' +
-        '<div class="merch-skel-line" style="width:30%"></div>' +
-        '<div class="merch-skel-line" style="height:44px;border-radius:60px;"></div>' +
-        '</div>';
-      grid.appendChild(s);
+  function productCard(product, index) {
+    const card = element('article', 'merch-card');
+    card.style.animationDelay = Math.min(index, 5) * 0.05 + 's';
+    const media = element('div', 'merch-img-wrap');
+    const body = element('div', 'merch-card-body');
+    const select = element('select', 'merch-select');
+    select.setAttribute('aria-label', 'Choose option for ' + product.title);
+    for (const variant of product.variants) select.add(new Option(variant.title, variant.id));
+    const price = element('p', 'merch-price');
+    price.setAttribute('aria-live', 'polite');
+    const buy = element('button', 'btn-primary merch-buy', 'Buy Now');
+    const error = element('p', 'merch-error');
+    error.setAttribute('role', 'alert');
+    body.append(element('h3', '', product.title), select, price, buy, error);
+    card.append(media, body);
+
+    // Replacing the node discards stale load callbacks after rapid selections.
+    function update() {
+      const variant = product.variants[select.selectedIndex];
+      price.textContent = currency.format(variant.price / 100);
+      error.textContent = '';
+      const src = product.variantImages?.[variant.id];
+      const missing = () => media.replaceChildren(element('span', '', 'Preview unavailable'));
+      if (!src) return missing();
+      const image = new Image();
+      image.loading = 'lazy';
+      image.decoding = 'async';
+      image.alt = product.title + ' · ' + variant.title;
+      image.onerror = () => { if (image.parentNode === media) missing(); };
+      media.replaceChildren(image);
+      image.src = src;
     }
-  }
+    update();
+    select.addEventListener('change', update);
 
-  function renderProducts(products) {
-    if (!products.length) {
-      status.textContent = '';
-      grid.innerHTML = '<p class="merch-empty">No products available right now — check back soon.</p>';
-      return;
+    function unlock() {
+      buy.disabled = select.disabled = false;
+      buy.textContent = 'Buy Now';
     }
-    status.textContent = '';
-    grid.innerHTML = '';
-    products.forEach(function (p, index) {
-      var card = document.createElement('div');
-      card.className = 'merch-card';
-      card.style.animationDelay = (index * 0.06) + 's';
-
-      var imgWrap = document.createElement('div');
-      imgWrap.className = 'merch-img-wrap';
-      var img = document.createElement('img');
-      img.src = p.variantImages[p.variants[0].id] || '';
-      img.alt = p.title;
-      img.loading = 'lazy';
-      imgWrap.appendChild(img);
-      card.appendChild(imgWrap);
-
-      var body = document.createElement('div');
-      body.className = 'merch-card-body';
-
-      var h3 = document.createElement('h3');
-      h3.textContent = p.title;
-      body.appendChild(h3);
-
-      var controlsRow = document.createElement('div');
-      controlsRow.className = 'merch-controls';
-
-      var select = document.createElement('select');
-      select.className = 'merch-select';
-      select.setAttribute('aria-label', 'Choose option for ' + p.title);
-      p.variants.forEach(function (v) {
-        var opt = document.createElement('option');
-        opt.value = v.id;
-        opt.textContent = v.title;
-        select.appendChild(opt);
-      });
-      controlsRow.appendChild(select);
-      body.appendChild(controlsRow);
-
-      var price = document.createElement('div');
-      price.className = 'merch-price';
-      price.textContent = money(p.variants[0].price);
-      body.appendChild(price);
-
-      select.addEventListener('change', function () {
-        var v = p.variants.find(function (x) { return String(x.id) === select.value; });
-        if (!v) return;
-        price.textContent = money(v.price);
-        var newSrc = p.variantImages[v.id];
-        if (newSrc && newSrc !== img.src) {
-          img.classList.add('swap');
-          var pre = new Image();
-          pre.onload = function () {
-            img.src = newSrc;
-            requestAnimationFrame(function () { img.classList.remove('swap'); });
-          };
-          pre.src = newSrc;
-        }
-      });
-
-      var buyBtn = document.createElement('button');
-      buyBtn.className = 'btn-primary merch-buy';
-      buyBtn.textContent = 'Buy Now';
-      buyBtn.addEventListener('click', function () {
-        buyBtn.disabled = true;
-        buyBtn.textContent = 'Redirecting…';
-        fetch('/api/checkout', {
+    buy.addEventListener('click', async () => {
+      buy.disabled = select.disabled = true;
+      buy.textContent = 'Opening checkout…';
+      error.textContent = '';
+      try {
+        const data = await request('/api/checkout', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ product_id: p.id, variant_id: parseInt(select.value, 10), quantity: 1 }),
-        })
-          .then(function (r) { return r.json(); })
-          .then(function (data) {
-            if (data.url) {
-              window.location.href = data.url;
-            } else {
-              showBanner('error', data.error || 'Something went wrong starting checkout.');
-              buyBtn.disabled = false;
-              buyBtn.textContent = 'Buy Now';
-            }
-          })
-          .catch(function () {
-            showBanner('error', 'Network error — please try again.');
-            buyBtn.disabled = false;
-            buyBtn.textContent = 'Buy Now';
-          });
-      });
-      body.appendChild(buyBtn);
-
-      card.appendChild(body);
-      grid.appendChild(card);
+          body: JSON.stringify({ product_id: product.id, variant_id: Number(select.value), quantity: 1 })
+        });
+        const checkout = new URL(data.url);
+        if (checkout.protocol !== 'https:') throw new Error('Missing checkout');
+        location.assign(checkout.href);
+      } catch {
+        error.textContent = 'Couldn’t open checkout. Check your selection and try again.';
+        unlock();
+      }
     });
+    window.addEventListener('pageshow', unlock);
+    return card;
   }
 
-  function loadProducts() {
-    if (loaded) return;
+  async function loadProducts() {
+    if (loaded || location.hash !== '#merch') return;
     loaded = true;
-    status.textContent = '';
-    renderSkeletons(4);
-    fetch('/api/products')
-      .then(function (r) { return r.json(); })
-      .then(function (data) {
-        if (data.error) {
-          grid.innerHTML = '<p class="merch-empty">Store temporarily unavailable — please check back shortly.</p>';
-          return;
-        }
-        renderProducts(data.products || []);
-      })
-      .catch(function () {
-        grid.innerHTML = '<p class="merch-empty">Store temporarily unavailable — please check back shortly.</p>';
-      });
-  }
-
-  function checkSuccess() {
-    var params = new URLSearchParams(window.location.search);
-    if (params.get('session_id')) {
-      showBanner('success', "Order placed! You'll get a confirmation email shortly, and we'll email tracking once it ships.");
-      var cleanUrl = window.location.pathname + window.location.hash;
-      window.history.replaceState({}, '', cleanUrl);
+    status.textContent = 'Loading products…';
+    grid.setAttribute('aria-busy', 'true');
+    grid.replaceChildren(...Array.from({length: 4}, () => {
+      const card = element('div', 'merch-card merch-skeleton');
+      card.append(element('div', 'merch-skel-img'), element('div', 'merch-skel-line'));
+      return card;
+    }));
+    try {
+      const { products } = await request('/api/products');
+      const available = products.filter(p => p.variants?.length);
+      grid.replaceChildren(...available.map(productCard));
+      status.textContent = available.length ? '' : 'No products available right now. Check back soon.';
+    } catch {
+      loaded = false;
+      status.textContent = 'Store temporarily unavailable.';
+      const retry = element('button', 'btn-outline', 'Try again');
+      retry.addEventListener('click', loadProducts, {once: true});
+      grid.replaceChildren(retry);
+    } finally {
+      grid.setAttribute('aria-busy', 'false');
     }
   }
 
-  function initIfMerchActive() {
-    if (window.location.hash.replace('#', '') === 'merch') {
-      loadProducts();
-    }
+  // A return URL is not proof of payment. Only the verified webhook submits orders.
+  const url = new URL(location.href);
+  if (url.searchParams.has('session_id')) {
+    banner.className = 'merch-banner show success';
+    banner.textContent = 'Thanks for visiting checkout. Check your email for payment confirmation.';
+    url.searchParams.delete('session_id');
+    history.replaceState(history.state, '', url);
   }
-
-  window.addEventListener('hashchange', initIfMerchActive);
-  document.addEventListener('DOMContentLoaded', function () {
-    checkSuccess();
-    initIfMerchActive();
-  });
+  window.addEventListener('hashchange', loadProducts);
+  loadProducts();
 })();
