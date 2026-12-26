@@ -1023,3 +1023,68 @@ html:has(dialog[open]) { overflow:hidden; }
   #service-marketing,#service-plans { padding-block:40px; }
   .svc-grid { margin-top:24px; }
 }
+
+/* One-time production and artist intake */
+.intake-status { display:flex; align-items:center; gap:.72em; margin-top:28px; font-size:clamp(.7rem,1.1vw,.86rem); line-height:1.5; }
+.intake-status::before { content:""; width:.6em; height:.6em; border-radius:50%; background:#92f5af; box-shadow:0 0 12px #73f68f9c; flex:none; }
+.discipline p strong { color:var(--gold-1); }
+.pt-row { max-width:900px; }
+.service-shortcuts { display:flex; flex-wrap:wrap; gap:0 24px; }
+.video-offer { outline:none; padding-block:clamp(28px,4vw,60px); border-bottom:1px solid var(--line); }
+.production { display:grid; grid-template-columns: .94fr 1.06fr; border-block:1px solid #cbb57c60; }
+.production-price,.production-story { padding:clamp(26px,4.3vw,72px); }
+.production-price {
+  position:relative; isolation:isolate; overflow:hidden;
+  background:var(--screenprint),radial-gradient(ellipse at 82% 22%,#87714577,transparent 47%),linear-gradient(149deg,#215139,#103927 45%,#04140d);
+}
+.production-price::before {
+  content:""; position:absolute; inset:0; z-index:-1;
+  background:linear-gradient(70deg,#04100bed 18%,#0c2d21d1 62%,transparent),var(--grain);
+}
+.production-price::after {
+  content:""; position:absolute; inset:0 10px 0 auto; width:7px;
+  background:repeating-linear-gradient(#070a0866 0 13px,transparent 13px 24px);
+}
+.production-price h2 { font:800 clamp(2.35rem,4.45vw,4.9rem)/1 var(--poster); text-transform:uppercase; letter-spacing:-.015em; margin:18px 0; }
+.production-price p { max-width:36ch; color:#e3ede4; }
+.production-price p:first-of-type { display:flex; align-items:baseline; flex-wrap:wrap; gap:12px; margin-bottom:18px; color:var(--gold-1); }
+.production-price strong { font:italic clamp(5rem,8.6vw,9rem)/.95 var(--script); letter-spacing:-.05em; }
+.production-price .btn-primary { margin-top:26px; }
+.production-story { background:#0b1712; display:grid; align-content:center; }
+.video-offer h3 { font-size:clamp(1.45rem,2.5vw,2.25rem); margin-bottom:12px; }
+.production-story ol { list-style:none; counter-reset:shot; }
+.production-story li { position:relative; counter-increment:shot; padding:14px 0 14px 42px; border-bottom:1px solid var(--line); color:#c1cfc7; line-height:1.55; }
+.production-story li::before { content:counter(shot,decimal-leading-zero); color:var(--gold-1); position:absolute; left:0; font:700 1.34rem/1.15 var(--poster); }
+.production-story li:last-child { border:0; padding-bottom:0; }
+.production-story b { color:var(--white); font-weight:600; }
+.video-options,.custom-jobs { margin-top:clamp(36px,4vw,64px); }
+.video-rates { display:grid; margin-top:22px; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+.video-rates a,.custom-jobs a { display:flex; align-items:center; gap:14px; font-weight:550; transition:background .25s,border-color .25s; }
+.video-rates a { border:1px solid #f3d79861; border-radius:6px; background:#11221b; padding:14px 24px; }
+.video-rates strong { margin-left:auto; color:var(--gold-1); font:700 2.25rem/1.1 var(--poster); }
+.video-rates span { font-size:1.3rem; color:var(--gold-1); }
+.custom-jobs p { margin-bottom:22px; }
+.custom-jobs a { border-top:1px solid var(--line); padding:18px 4px; justify-content:space-between; }
+.custom-jobs span { font-size:.9rem; color:var(--gold-1); }
+:is(.video-rates,.custom-jobs) a:is(:hover,:focus-visible) { border-color:var(--gold-1); background:#193c2b; }
+@media(max-width:960px) {
+  .production { grid-template-columns:minmax(0,1fr); }
+  .production-price p { max-width:45ch; }
+  .service-head { align-items:flex-end; }
+  .service-shortcuts { flex-direction:column; }
+  .service-shortcuts a { padding-block:8px; }
+  .video-rates a { padding-inline:16px; }
+}
+@media(max-width:760px) {
+  .service-shortcuts { flex-direction:row; gap:2px 16px; margin-top:14px; }
+  .service-head a { font-size:.825rem; padding-block:8px; }
+  .video-rates { grid-template-columns:minmax(0,1fr); gap:9px; }
+  .production-price,.production-story { padding:30px 21px; }
+  .production-price .btn-primary { padding-inline:16px; font-size:.9rem; }
+  .production-story li { padding-left:30px; font-size:.95rem; }
+  .custom-jobs a { flex-direction:column; align-items:flex-start; gap:6px; }
+  .spotlights a .mono { max-width:82%; font-size:.7rem; display:block; }
+}
+@media(max-width:360px) {
+  .service-shortcuts { flex-direction:column; align-items:start; }
+}
