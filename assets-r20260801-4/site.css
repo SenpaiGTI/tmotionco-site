@@ -366,20 +366,30 @@ section h2{font-size:clamp(30px, 4.6vw, 56px); max-width:820px; margin-bottom:20
 @media(max-width:820px){ .f-grid{grid-template-columns:1fr;} }
 
 /* CONTACT / BOOKING */
-.meeting-booker{position:relative; overflow:hidden; display:grid; grid-template-columns:minmax(0,1.25fr) minmax(300px,.75fr); margin-top:40px; border:1px solid var(--line); border-radius:26px; background:linear-gradient(135deg,rgba(199,151,63,.09),rgba(245,243,238,.018) 52%,rgba(199,151,63,.035)); box-shadow:0 28px 80px rgba(0,0,0,.25);}
-.meeting-booker::before{content:""; position:absolute; width:420px; height:420px; left:-210px; top:-250px; border-radius:50%; background:radial-gradient(circle,rgba(243,212,138,.14),transparent 68%); pointer-events:none;}
-.meeting-intro{position:relative; padding:clamp(38px,5vw,68px);}
-.meeting-intro h2{font-size:clamp(36px,5.2vw,64px); line-height:.98; max-width:680px; margin:14px 0 22px; text-transform:none;}
-.meeting-intro p{max-width:690px; font-size:17px;}
-.booking-pills{display:flex; flex-wrap:wrap; gap:10px; margin-top:28px;}
-.booking-pills span{border:1px solid var(--line); border-radius:999px; padding:10px 14px; color:var(--white); background:rgba(5,5,5,.38); font-family:var(--mono); font-size:12px; letter-spacing:.055em; text-transform:uppercase;}
-.booking-actions{display:flex; flex-wrap:wrap; gap:14px; margin-top:34px; align-items:center;}
-.booking-availability{position:relative; padding:clamp(38px,4vw,56px) clamp(30px,3.5vw,46px); border-left:1px solid var(--line); background:rgba(5,5,5,.46);}
-.booking-steps{list-style:none; counter-reset:booking-step; display:grid; gap:26px; margin-top:28px;}
-.booking-steps li{position:relative; counter-increment:booking-step; min-height:42px; padding-left:52px;}
-.booking-steps li::before{content:counter(booking-step,decimal-leading-zero); position:absolute; left:0; top:0; width:36px; height:36px; border:1px solid var(--gold-2); border-radius:50%; display:grid; place-items:center; color:var(--gold-1); font-family:var(--mono); font-size:12px;}
-.booking-steps strong{display:block; color:var(--white); font-size:1rem; margin-bottom:5px;}
-.booking-steps span{display:block; color:var(--gray); font-size:13.5px; line-height:1.55;}
+#page-contact .page-hero { padding:clamp(106px,8vw,128px) 0 26px; }
+#page-contact .page-hero h2 { margin:12px 0 14px; font-size:clamp(40px,5vw,68px); }
+#page-contact .page-hero em {
+  font:italic 1em/1 var(--script); text-transform:none; letter-spacing:-.035em; color:var(--gold-1);
+}
+#page-contact .page-hero p { text-wrap:pretty; }
+#page-contact .tight { padding-top:0; }
+.booking-calendar {
+  display:block; width:100%; height:680px; height:clamp(640px,76svh,760px);
+  border:0; border-radius:20px; background:white; color-scheme:light;
+  box-shadow:0 0 0 1px var(--gold-3),0 18px 56px #0003;
+}
+.booking-calendar:focus-visible { outline:3px solid var(--gold-1); outline-offset:4px; }
+.booking-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px 28px; margin-top:16px; }
+.booking-actions a { display:inline-flex; align-items:center; min-height:44px; }
+.booking-actions a:first-child { margin-right:auto; }
+@media(max-width:620px) {
+  #page-contact .page-hero { padding:98px 0 22px; }
+  #page-contact .page-hero p { font-size:.9375rem; }
+  .booking-frame { margin-inline:calc(10px - var(--gutter)); }
+  .booking-calendar { border-radius:14px; height:clamp(640px,100svh - 90px,800px); }
+  .booking-actions { gap:2px 22px; margin-top:12px; }
+  .booking-actions a:first-child { flex-basis:100%; }
+}
 .social-pages{margin-top:78px; padding-top:58px; border-top:1px solid var(--line);}
 .social-head{display:grid; grid-template-columns:minmax(0,.72fr) minmax(0,1.28fr); gap:24px 42px; align-items:end;}
 .social-head .mono{grid-column:1/-1;}
@@ -396,13 +406,9 @@ section h2{font-size:clamp(30px, 4.6vw, 56px); max-width:820px; margin-bottom:20
 .contact-direct .mono{margin-bottom:8px; display:block;}
 .contact-direct a, .contact-direct span{font-size:1rem; color:var(--white);}
 @media(max-width:860px){
-  .meeting-booker{grid-template-columns:1fr;}
-  .booking-availability{border-left:none; border-top:1px solid var(--line);}
   .social-head{grid-template-columns:1fr; align-items:start;}
 }
 @media(max-width:620px){
-  .booking-actions{align-items:stretch; flex-direction:column;}
-  .booking-actions a{text-align:center; width:100%;}
   .social-link-grid{grid-template-columns:1fr;}
 }
 
@@ -674,18 +680,17 @@ html:has(dialog[open]) { overflow:hidden; }
 }
 @media(max-width:700px) {
   .step-row,.tl-row { grid-template-columns:1fr; gap:10px; }
-  .plan,.addon,.svc-card,.meeting-intro,.booking-availability { padding:30px 20px; }
+  .plan,.addon,.svc-card { padding:30px 20px; }
   .plan-num { font-size:clamp(2.4rem,12vw,3.5rem); }
   .plan-badge { left:16px; font-size:.68rem; letter-spacing:.05em; }
   .addon { gap:18px; }
-  .plan-grid,.svc-grid,.meeting-booker,.f-grid,.preview-grid,.client-social-index,.quote-row { grid-template-columns:minmax(0,1fr); }
+  .plan-grid,.svc-grid,.f-grid,.preview-grid,.client-social-index,.quote-row { grid-template-columns:minmax(0,1fr); }
   .client-card { padding:22px 15px; }
   .client-tag { font-size:.72rem; }
   .client-fact,.client-tag,.client-link,.foot-links a { max-width:100%; overflow-wrap:anywhere; }
   .cr-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
   .cr-stat { padding:14px 8px; }
   .cr-name { font-size:.71rem; letter-spacing:.02em; }
-  .booking-actions a { padding-inline:8px; }
   .contact-direct, .legal-section, .foot-row { overflow-wrap:anywhere; }
   .foot-links { min-width:0; }
   .cta-block .btn-outline, #copy-quote { margin-top:12px; }
