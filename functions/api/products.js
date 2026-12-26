@@ -6,6 +6,7 @@ async function getShopId(env) {
   const res = await fetch(`${PRINTIFY_BASE}/shops.json`, {
     headers: { Authorization: `Bearer ${env.PRINTIFY_API_TOKEN}` },
   });
+  if (!res.ok) throw new Error("Shop unavailable");
   const shops = await res.json();
   if (!Array.isArray(shops) || !shops.length) throw new Error("No Printify shop connected");
   return shops[0].id;
@@ -45,18 +46,15 @@ export async function onRequestGet({ env }) {
         const images = p.images || [];
         const { byVariant, defaultImg } = buildVariantImageMap(images);
 
-        const sellable = (p.variants || []).filter((v) => v.is_enabled && v.is_available);
+        const sellable = (p.variants || []).filter((v) => v.is_enabled && v.is_available && Number.isSafeInteger(v.price) && v.price > 0);
         if (!sellable.length) return null;
 
         // Whichever variant the product's default (cover) photo represents
         // goes first, so the dropdown's initial selection always matches
         // the picture actually shown.
-        const defaultVariantId = defaultImg?.variant_ids?.[0];
-        sellable.sort((a, b) => {
-          if (a.id === defaultVariantId) return -1;
-          if (b.id === defaultVariantId) return 1;
-          return 0;
-        });
+        const defaultIds = new Set(defaultImg?.variant_ids || []);
+        const cover = sellable.findIndex(v => defaultIds.has(v.id));
+        if (cover > 0) sellable.unshift(sellable.splice(cover, 1)[0]);
 
         const variantImages = {};
         for (const v of sellable) {
@@ -77,11 +75,9 @@ export async function onRequestGet({ env }) {
     return new Response(JSON.stringify({ shop_id: shopId, products }), {
       headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=120" },
     });
-  } catch (err) {
-    return new Response(JSON.stringify({ error: err.message }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
+  } catch {
+    return Response.json({ error: "Store temporarily unavailable." }, {
+      status: 502, headers: { "Cache-Control": "no-store" }
     });
   }
 }
-// redeploy trigger: pick up PRINTIFY_SHOP_ID secret
