@@ -167,3 +167,25 @@ const nav = document.getElementById('nav');
     : {observe(el){el.classList.add('in');}};
 
   showPage(location.hash.replace('#','') || 'home');
+
+/* Temporary, local-only QA readout on Cloudflare preview deployments. */
+if (location.hostname.endsWith('.tmotionco.pages.dev') && location.search === '?audit=1') {
+  const panel = document.createElement('output');
+  panel.style.cssText = 'position:fixed;bottom:0;left:0;max-width:100%;z-index:999;background:#000;color:white;font:12px monospace;pointer-events:none';
+  panel.id = 'qa';
+  document.body.append(panel);
+  let lcp = 0, shift = 0, maxShift = 0, first = 0, prev = 0;
+  const observe = (type, fn) => new PerformanceObserver(list => list.getEntries().forEach(fn)).observe({type, buffered:true});
+  observe('largest-contentful-paint', e => {lcp = Math.round(e.startTime)});
+  observe('layout-shift', e => {
+    if (e.hadRecentInput) return;
+    if (e.startTime-prev > 1000 || e.startTime-first > 5000 || !first) {shift=0;first=e.startTime}
+    prev=e.startTime; shift+=e.value; maxShift=Math.max(shift,maxShift);
+  });
+  const show = () => {
+    const nav=performance.getEntriesByType('navigation')[0];
+    const assets=performance.getEntriesByType('resource').filter(e=>new URL(e.name).origin===location.origin);
+    panel.textContent = JSON.stringify({width:innerWidth,ttfb:Math.round(nav.responseStart),fcp:Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime),lcp,cls:+maxShift.toFixed(4),load:Math.round(nav.loadEventEnd),requests:assets.length+1,decoded:assets.reduce((a,e)=>a+e.decodedBodySize,nav.decodedBodySize),transfer:assets.reduce((a,e)=>a+e.transferSize,nav.transferSize),images:assets.filter(e=>e.name.match(/webp|png|jpg/)).length});
+  };
+  window.addEventListener('load',()=>[250,1500,3500,6000].forEach(ms=>setTimeout(show,ms)));
+}
