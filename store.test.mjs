@@ -43,6 +43,19 @@ test('catalog skips hidden and unavailable products and picks an available cover
   assert.deepEqual(products[0].variants.map(v => v.id), [3, 2]);
   assert.equal(products[0].variantImages[3], 'https://example.org/front');
 });
+test('unconfigured branch previews use only the public read-only catalog', async () => {
+  const url = 'https://review.tmotionco.pages.dev/api/products';
+  replies = [[{products:[product]}]];
+  const response = await catalog({request:new Request(url),env:{}});
+  assert.deepEqual(await response.json(), {products:[product],previewOnly:true});
+  assert.deepEqual(calls, [{url:'https://tmotionco.com/api/products',redirect:'error'}]);
+});
+test('missing keys never cause a production loop or unconfigured checkout', async () => {
+  const live = new Request('https://tmotionco.com/api/products');
+  assert.equal((await catalog({request:live,env:{}})).status,502);
+  assert.equal((await checkout({env:{},request:request({product_id:'shirt',variant_id:3})})).status,503);
+  assert.equal(calls.length,0);
+});
 test('bad requests do not reach checkout providers', async () => {
   for (const data of [{quantity:11},{quantity:0},{variant_id:'3x'},{product_id:''}]) {
     assert.equal((await buy(data)).status, 400);
