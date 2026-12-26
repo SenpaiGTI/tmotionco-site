@@ -1,172 +1,403 @@
-const nav = document.getElementById('nav');
-  const glow = document.getElementById('glow');
-  const navlinks = document.getElementById('navlinks');
-  const navburger = document.getElementById('navburger');
-  const mobileCtaBar = document.getElementById('mobileCtaBar');
-  let navFrame = 0;
-  window.addEventListener('scroll', ()=>{
-    if(navFrame) return;
-    navFrame = window.requestAnimationFrame(()=>{
-      nav.classList.toggle('solid', window.scrollY > 40);
-      if(mobileCtaBar) mobileCtaBar.classList.toggle('visible', window.scrollY > window.innerHeight * 0.6);
-      navFrame = 0;
-    });
-  }, {passive:true});
-  window.addEventListener('mousemove', (e)=>{
-    glow.style.left = e.clientX+'px';
-    glow.style.top = e.clientY+'px';
-  }, {passive:true});
+(() => {
+  'use strict';
+  const $ = selector => document.querySelector(selector);
+  const all = selector => [...document.querySelectorAll(selector)];
+  const nav = $('#nav');
+  const burger = $('#navburger');
+  const mobileBar = $('#mobileCtaBar');
+  const pages = new Map(all('.page').map(section => [section.id.slice(5), section]));
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const desktop = matchMedia('(min-width: 1181px)');
+  const defaultTitle = document.title;
+  const viewer = $('#viewer');
+  const home = pages.get('home');
+  let active, scrollFrame, merchModule;
 
-  navburger.addEventListener('click', ()=>{
-    const open = navlinks.classList.toggle('open');
-    navburger.setAttribute('aria-expanded', String(open));
-    navburger.setAttribute('aria-label', open ? 'Close navigation menu' : 'Open navigation menu');
+  function menu(open) {
+    nav.classList.toggle('menu-open', open);
+    $('#navlinks').classList.toggle('open', open);
+    burger.setAttribute('aria-expanded', String(open));
+    burger.setAttribute('aria-label', open ? 'Close navigation menu' : 'Open navigation menu');
+    if (!open) $('#navlinks').scrollTop = 0;
+    updateBars();
+  }
+
+  function updateBars() {
+    scrollFrame = 0;
+    const y = window.scrollY;
+    nav.classList.toggle('solid', y > 24);
+    mobileBar.classList.toggle('visible', !desktop.matches && !nav.classList.contains('menu-open') &&
+      ['home','about','services','clients'].includes(active) && y > innerHeight * .65);
+  }
+  window.addEventListener('scroll', () => {
+    if (!scrollFrame) scrollFrame = requestAnimationFrame(updateBars);
+  }, { passive:true });
+  burger.addEventListener('click', () => menu(!nav.classList.contains('menu-open')));
+  desktop.addEventListener('change', () => menu(false));
+  function dismissMenu(event) {
+    if (nav.classList.contains('menu-open') && !nav.contains(event.target)) menu(false);
+  }
+  document.addEventListener('pointerdown', dismissMenu);
+  document.addEventListener('focusin', dismissMenu);
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && nav.classList.contains('menu-open')) {
+      menu(false);
+      burger.focus();
+    }
   });
 
-  const pages = ['home','about','services','clients','merch','quote','contact','privacy','terms'];
-  function showPage(name){
-    if(!pages.includes(name)) name = 'home';
-    pages.forEach(p=>{
-      document.getElementById('page-'+p).classList.toggle('active', p===name);
-    });
-    document.querySelectorAll('.navlinks a[data-link]').forEach(a=>{
-      a.classList.toggle('current', a.getAttribute('data-link')===name);
-    });
-    window.scrollTo({top:0, left:0, behavior:'auto'});
-    navlinks.classList.remove('open');
-    navburger.setAttribute('aria-expanded', 'false');
-    navburger.setAttribute('aria-label', 'Open navigation menu');
-    // re-observe reveal elements on the newly active page (double rAF ensures
-    // the browser has flushed layout for the just-shown page before we observe,
-    // since IntersectionObserver can evaluate stale geometry otherwise)
-    requestAnimationFrame(()=>{
-      requestAnimationFrame(()=>{
-        const revealEls = document.querySelectorAll('#page-'+name+' .reveal');
-        revealEls.forEach(el=>io.observe(el));
-        // safety net: if an element hasn't revealed itself within 1.5s for any
-        // reason (observer edge case, slow device, etc.), force it visible so
-        // content can never get permanently stuck invisible.
-        setTimeout(()=>{
-          revealEls.forEach(el=>el.classList.add('in'));
-        }, 1500);
-        if (typeof loadVisibleFacebookFeeds === 'function') loadVisibleFacebookFeeds();
+  // Animate only on entry. The default, hidden-page and no-observer states are readable.
+  const observer = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+    for (const { isIntersecting, target } of entries) {
+      if (target === home.querySelector('.hero')) {
+        home.classList.toggle('offstage', !isIntersecting);
+      } else if (isIntersecting) {
+        target.classList.add('arrived');
+        observer.unobserve(target);
+      }
+    }
+  }, { rootMargin: '0px 0px 24px' }) : null;
+  observer?.observe($('.hero'));
+  for (const section of all('.reveal, .client-card, .cr-grid, .social-feed-section')) {
+    if (!section.querySelector(".client-card")) observer?.observe(section);
+  }
+
+  function route(moveFocus = true) {
+    const [requested, project] = location.hash.slice(1).split('/');
+    active = pages.has(requested) ? requested : 'home';
+    const page = pages.get(active);
+    if (viewer.open) viewer.close();
+    for (const [name, section] of pages) section.classList.toggle('active', name === active);
+    for (const link of all('.navlinks a')) {
+      const current = link.dataset.link === active;
+      link.classList.toggle('current', current);
+      if (current) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
+    const target = active === 'clients' && project && document.getElementById('project-' + project);
+    const label = target ? target.querySelector('h3').textContent :
+      $('nav [data-link="' + active + '"]:not(.brand)')?.textContent || page.querySelector('h2')?.textContent;
+    document.title = active === 'home' ? defaultTitle : label + ' | Trevino Motion Co.';
+    menu(false);
+    if (target) target.scrollIntoView({block:'start', behavior:'instant'});
+    else window.scrollTo({top:0, behavior:'instant'});
+    if (moveFocus || target) {
+      page.tabIndex = -1;
+      (target || page).focus({ preventScroll:true });
+    }
+    updateBars();
+    if (active === 'merch' && !merchModule) {
+      merchModule = import('./merch.js?v=4').catch(() => {
+        merchModule = null;
+        $('#merch-status').textContent = 'Store unavailable. Select Merch to try again.';
       });
+    }
+  }
+
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  window.addEventListener('hashchange', () => route());
+  document.addEventListener('click', event => {
+    const link = event.target.closest('a[href^="#"]');
+    if (!link || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
+    if (link.classList.contains('skip-link')) {
+      event.preventDefault();
+      $('main').focus({preventScroll:true});
+    } else if (link.hash === location.hash) {
+      event.preventDefault();
+      route();
+    }
+  });
+
+  // Third-party timelines get a browsing context only after a visitor requests one.
+  for (const button of all('.load-feed')) {
+    const wrapper = button.nextElementSibling;
+    const frame = wrapper.querySelector('iframe');
+    button.addEventListener('click', () => {
+      const opening = wrapper.hidden;
+      wrapper.hidden = !opening;
+      if (opening) frame.src = frame.dataset.src;
+      else frame.removeAttribute('src');
+      button.setAttribute('aria-expanded', String(opening));
+      button.setAttribute('aria-label', (opening ? 'Hide ' : 'Load ') + frame.title);
+      button.textContent = opening ? 'Hide timeline' : 'Load timeline';
     });
   }
 
-  function go(name){
-    if(location.hash.replace('#','') === name){ showPage(name); }
-    else { location.hash = name; }
-  }
+  all('.faq-q').forEach((button, index) => {
+    const answer = button.nextElementSibling;
+    answer.id = 'answer-' + index;
+    button.setAttribute('aria-controls', answer.id);
+    button.addEventListener('click', () => {
+      const expand = button.getAttribute('aria-expanded') !== 'true';
+      for (const other of button.closest('.faq-list').querySelectorAll('.faq-q')) {
+        const open = expand && other === button;
+        other.closest('.faq-item').classList.toggle('open', open);
+        other.setAttribute('aria-expanded', String(open));
+        other.nextElementSibling.setAttribute('aria-hidden', String(!open));
+      }
+    });
+  });
 
-  document.querySelectorAll('[data-link]').forEach(el=>{
-    const destination = el.getAttribute('data-link');
-    if(el.tagName === 'A'){
-      el.setAttribute('href', '#'+destination);
-    } else {
-      el.setAttribute('role', 'link');
-      el.setAttribute('tabindex', '0');
-      el.addEventListener('keydown', (e)=>{
-        if(e.key === 'Enter' || e.key === ' '){
-          e.preventDefault();
-          go(destination);
+  const form = $('#quote-form');
+  const quoteStatus = $('#quote-status');
+  const email = 'ethanjtrevino@tmotionco.com';
+  function draft() {
+    const data = new FormData(form);
+    const get = key => data.get('q-' + key).trim();
+    const subject = 'Quote Request — ' + (get('business') || get('name'));
+    const body = [
+      'Name: ' + get('name'), 'Business: ' + get('business'),
+      'Email: ' + get('email'), 'Phone: ' + get('phone'),
+      'Service: ' + get('service'), 'Budget: ' + get('budget'),
+      'Timeline: ' + get('timeline'), 'Current website: ' + (get('current-site') || 'N/A'),
+      '', 'Project details:', get('details')
+    ].join('\n');
+    return { subject, body };
+  }
+  function feedback(message) {
+    quoteStatus.textContent = message;
+    quoteStatus.classList.add('show');
+  }
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const { subject, body } = draft();
+    feedback('Send the draft in your email app. If it didn’t open, copy the request and email ' + email + '.');
+    location.href = 'mailto:' + email + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+  });
+  $('#copy-quote').addEventListener('click', async () => {
+    if (!form.reportValidity()) return;
+    const {subject, body} = draft();
+    try {
+      await navigator.clipboard.writeText(subject + '\n\n' + body);
+      feedback('Copied. Paste your request into an email to ' + email + '.');
+    } catch {
+      feedback('Copy unavailable. Open the email draft or write to ' + email + '.');
+    }
+  });
+
+  // Paint the light trails once at the appropriate aspect ratio. Movement uses
+  // CSS transforms, with no canvas redraws or layout reads on scroll or pointermove.
+  function paintTrails() {
+    const canvas = $('#trails');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const mobile = matchMedia('(max-width:800px)').matches;
+    const width = canvas.width = mobile ? 960 : 1920;
+    const height = canvas.height = mobile ? 640 : 1050;
+    let seed = 2707;
+    function random() {
+      seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    function sweep(colour, count, start, shoulder, bend, end, spread) {
+      const gradient = ctx.createLinearGradient(0,0,width,0);
+      gradient.addColorStop(0, colour+'00');
+      gradient.addColorStop(.4, colour+'77');
+      gradient.addColorStop(.63, colour+'ff');
+      gradient.addColorStop(.84, colour+'98');
+      gradient.addColorStop(1, colour+'dd');
+      ctx.strokeStyle = gradient;
+      for (let i = 0; i < count; i++) {
+        const t = (i / count - .5) * spread;
+        const accent = i === Math.floor(count * .52);
+        ctx.lineWidth = accent ? 2.4 : .35 + random()*1.2;
+        ctx.globalAlpha = accent ? .85 : (.025 + random()*.23) * Math.sin(Math.PI*i/count);
+        ctx.beginPath();
+        ctx.moveTo(0, height*(start+t*.65));
+        ctx.bezierCurveTo(width*.48,height*(shoulder-t*1.3),width*.58,height*(bend+t*1.75),width*1.04,height*(end-t*.67));
+        ctx.stroke();
+        if (accent) {
+          ctx.globalAlpha = .065;
+          ctx.lineWidth = 12;
+          ctx.stroke();
+          ctx.globalAlpha = .025;
+          ctx.lineWidth = 44;
+          ctx.stroke();
         }
-      });
-    }
-    el.addEventListener('click', (e)=>{ e.preventDefault(); go(el.getAttribute('data-link')); });
-  });
-
-  document.addEventListener('keydown', (e)=>{
-    if(e.key === 'Escape' && navlinks.classList.contains('open')){
-      navlinks.classList.remove('open');
-      navburger.setAttribute('aria-expanded', 'false');
-      navburger.setAttribute('aria-label', 'Open navigation menu');
-      navburger.focus();
-    }
-  });
-
-  document.querySelectorAll('.proof-strip-item').forEach(el=>{
-    el.addEventListener('click', ()=>{
-      el.classList.remove('pulse');
-      void el.offsetWidth; // restart animation if clicked again quickly
-      el.classList.add('pulse');
-    });
-  });
-
-  window.addEventListener('hashchange', ()=> showPage(location.hash.replace('#','')));
-
-  // Facebook feed iframes: lazy-loaded manually (not via loading="lazy") since
-  // these iframes live inside pages that start display:none. Native lazy-load
-  // and IntersectionObserver can both misfire on hidden->visible transitions,
-  // so this uses a direct, page-visibility-aware geometry check instead.
-  function loadVisibleFacebookFeeds(){
-    document.querySelectorAll('iframe[data-src]').forEach(iframe=>{
-      // offsetParent is null when the iframe (or an ancestor) is display:none,
-      // which is a reliable way to skip iframes on inactive pages.
-      if(iframe.offsetParent === null) return;
-      const rect = iframe.getBoundingClientRect();
-      const nearViewport = rect.top < window.innerHeight * 1.5 && rect.bottom > -window.innerHeight * 0.5;
-      if(nearViewport){
-        iframe.src = iframe.getAttribute('data-src');
-        iframe.removeAttribute('data-src');
       }
-    });
+    }
+    sweep('#53c28e',92,.7,1.6,-.18,.5,.68);
+    sweep('#39875b',62,1.3,.53,1.24,-.15,.5);
+    sweep('#f5ba52',42,.78,1.42,.68,.24,.16);
+    sweep('#e8c270',27,.84,1.39,.58,.22,.055);
+    for (let i=0;i<640;i++) {
+      ctx.globalAlpha = random() ** 3 * .85;
+      ctx.fillStyle = random()>.35 ? '#ffda89' : '#8cedb1';
+      ctx.beginPath();
+      ctx.arc(random()*width, random()*height, random() ** 3 * 2+.44, 0, Math.PI*2);
+      ctx.fill();
+    }
   }
-  let fbFrame = 0;
-  window.addEventListener('scroll', ()=>{
-    if(fbFrame) return;
-    fbFrame = window.requestAnimationFrame(()=>{ loadVisibleFacebookFeeds(); fbFrame = 0; });
-  }, {passive:true});
-
-  document.querySelectorAll('.faq-q').forEach(btn=>{
-    btn.addEventListener('click', ()=>{
-      const item = btn.closest('.faq-item');
-      const isOpen = item.classList.contains('open');
-      document.querySelectorAll('.faq-item.open').forEach(el=>{
-        el.classList.remove('open');
-        el.querySelector('.faq-q').setAttribute('aria-expanded', 'false');
-      });
-      if(!isOpen){
-        item.classList.add('open');
-        btn.setAttribute('aria-expanded', 'true');
-      }
-    });
+  const toggle = $('#motion-toggle');
+  toggle.addEventListener('click', () => {
+    const paused = home.classList.toggle('still');
+    toggle.classList.toggle('paused',paused);
+    toggle.setAttribute('aria-label', paused ? 'Resume animations' : 'Pause animations');
   });
+  const marquee = $('.marquee');
+  for (const item of [...marquee.children]) {
+    const copy = item.cloneNode(true);
+    copy.setAttribute('aria-hidden','true');
+    marquee.append(copy);
+  }
+  matchMedia('(max-width:800px)').addEventListener('change',paintTrails);
 
-  const quoteForm = document.getElementById('quote-form');
-  if(quoteForm){
-    quoteForm.addEventListener('submit', (e)=>{
+  // One focus-trapped native dialog for the gallery and the timed studio reel.
+  const screen = $('.screen');
+  const play = $('.play');
+  const zoom = $('.zoom');
+  const shots = all('.portfolio-shot');
+  const slides = [
+    ['studio', 'Trevino Motion Co.', 'Creative studio', '.hero-mark'],
+    ['mbe', 'MBE Construction', 'Campaign artwork', '.mbe .poster img'],
+    ['bbq', 'C’s Southern Secrets BBQ', 'Brand identity', '.bbq .poster img'],
+    ['wrench', 'NorthWrench Mobile Auto', 'Web design', '.wrench .poster img'],
+    ['finale', 'Move people.', 'Move business.']
+  ];
+  const duration = 4000;
+  let reel, index, playing, elapsed, startTime, frame, touch;
+
+  function progress() {
+    const ratio = reel ? (index + elapsed / duration) / slides.length : (index + 1) / shots.length;
+    $('.track div').style.transform = 'scaleX(' + ratio + ')';
+  }
+  function unzoom() {
+    screen.classList.remove('zoomed');
+    zoom.textContent = 'Zoom in';
+    screen.scrollTo(0,0);
+  }
+  function draw() {
+    elapsed = 0;
+    startTime = performance.now();
+    unzoom();
+    progress();
+    $('.position').textContent = (index+1) + ' / ' + (reel ? slides.length : shots.length);
+    const caption = $('.viewer-caption');
+    if (reel) {
+      const [style, title, label, selector] = slides[index];
+      const scene = document.createElement('div');
+      scene.className = 'scene ' + style;
+      const heading = document.createElement('h2');
+      const detail = document.createElement(selector ? 'small' : 'em');
+      detail.textContent = label;
+      heading.append(title);
+      scene.append(heading);
+      if (selector) {
+        heading.prepend(detail);
+        const image = $(selector).cloneNode();
+        image.className = '';
+        image.loading = 'eager';
+        scene.append(image);
+      } else heading.append(detail);
+      screen.replaceChildren(scene);
+      caption.textContent = selector ? title + ' · ' + label : title + ' ' + label;
+    } else {
+      const img = shots[index].querySelector('img').cloneNode();
+      img.loading = 'eager';
+      if (img.srcset) img.sizes = '100vw';
+      screen.replaceChildren(img);
+      caption.textContent = shots[index].querySelector('figcaption')?.textContent.trim() || img.alt;
+    }
+  }
+  function tick(now) {
+    elapsed = Math.min(duration, Math.max(0, now - startTime));
+    progress();
+    if (elapsed >= duration) {
+      if (index === slides.length-1) return playback(false);
+      index++;
+      draw();
+    }
+    frame = requestAnimationFrame(tick);
+  }
+  function playback(on) {
+    cancelAnimationFrame(frame);
+    playing = on;
+    viewer.classList.toggle('paused-scene', !on);
+    play.classList.toggle('playing', on);
+    play.setAttribute('aria-label', on ? 'Pause reel' : 'Play reel');
+    if (on) {
+      if (elapsed >= duration) { index = 0; draw(); }
+      startTime = performance.now() - elapsed;
+      frame = requestAnimationFrame(tick);
+    }
+  }
+  function openViewer(asReel, start = 0) {
+    reel = asReel;
+    index = start;
+    viewer.classList.toggle('reel', reel);
+    $('#viewer-title').textContent = reel ? 'Studio reel' : 'Client work';
+    play.hidden = !reel;
+    zoom.hidden = reel;
+    viewer.showModal();
+    draw();
+    playback(reel && !reduced.matches && !home.classList.contains('still'));
+  }
+  function step(by) {
+    const count = reel ? slides.length : shots.length;
+    index = (index + by + count) % count;
+    draw();
+  }
+  shots.forEach((shot,i) => {
+    const media = shot.querySelector('.portfolio-media');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = media.className;
+    button.setAttribute('aria-label', 'View ' + media.querySelector('img').alt);
+    button.setAttribute('aria-haspopup','dialog');
+    button.append(...media.childNodes);
+    media.replaceWith(button);
+    button.addEventListener('click', () => openViewer(false,i));
+  });
+  for (const button of all('.reel-open')) button.addEventListener('click', () => openViewer(true));
+  $('.close-viewer').addEventListener('click', () => viewer.close());
+  $('.next').addEventListener('click', () => step(1));
+  $('.previous').addEventListener('click', () => step(-1));
+  play.addEventListener('click', () => playback(!playing));
+  zoom.addEventListener('click', () => {
+    if (screen.classList.contains('zoomed')) return unzoom();
+    screen.classList.add('zoomed');
+    screen.scrollLeft = (screen.scrollWidth - screen.clientWidth)/2;
+    screen.scrollTop = (screen.scrollHeight - screen.clientHeight)/2;
+    zoom.textContent = 'Zoom out';
+  });
+  viewer.addEventListener('close', () => {
+    playback(false);
+    screen.replaceChildren();
+    touch = null;
+  });
+  viewer.addEventListener('click', e => {
+    if (e.target !== viewer) return;
+    const r = viewer.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) viewer.close();
+  });
+  viewer.addEventListener('keydown', e => {
+    if (screen.classList.contains('zoomed') || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.preventDefault();
-      const f = new FormData(quoteForm);
-      const get = (k)=> (f.get(k) || '').toString().trim();
-      const lines = [
-        'Name: ' + get('q-name'),
-        'Business: ' + get('q-business'),
-        'Email: ' + get('q-email'),
-        'Phone: ' + get('q-phone'),
-        'Service: ' + get('q-service'),
-        'Budget: ' + get('q-budget'),
-        'Timeline: ' + get('q-timeline'),
-        'Current website: ' + (get('q-current-site') || 'N/A'),
-        '',
-        'Project details:',
-        get('q-details')
-      ];
-      const subject = 'Quote Request — ' + (get('q-business') || get('q-name') || 'New Project');
-      const body = lines.join('\n');
-      window.location.href = 'mailto:ethanjtrevino@tmotionco.com?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
-      const status = document.getElementById('quote-status');
-      if(status){ status.textContent = 'Opening your email app to send this — if nothing opens, email ethanjtrevino@tmotionco.com directly.'; status.classList.add('show'); }
-    });
-  }
-
-  const io = 'IntersectionObserver' in window
-    ? new IntersectionObserver((entries)=>{
-        entries.forEach(e=>{ if(e.isIntersecting) e.target.classList.add('in'); });
-      }, {threshold:0.12})
-    : {observe(el){el.classList.add('in');}};
-
-  showPage(location.hash.replace('#','') || 'home');
+      step(e.key === 'ArrowRight' ? 1 : -1);
+    }
+  });
+  screen.addEventListener('touchstart', e => {
+    touch = e.touches.length === 1 ? e.touches[0] : null;
+  }, {passive:true});
+  screen.addEventListener('touchend', e => {
+    if (!touch || screen.classList.contains('zoomed')) return;
+    const dx = e.changedTouches[0].clientX - touch.clientX;
+    const dy = e.changedTouches[0].clientY - touch.clientY;
+    touch = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)*1.5) step(dx < 0 ? 1 : -1);
+  }, {passive:true});
+  reduced.addEventListener('change', () => { if (reduced.matches) playback(false); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      playback(false);
+      $('#maggot-video')?.pause();
+    }
+  });
+  route(false);
+  paintTrails();
+})();
 
 /* Temporary, local-only QA readout on Cloudflare preview deployments. */
 if (location.hostname.endsWith('.tmotionco.pages.dev') && location.search === '?audit=1') {
