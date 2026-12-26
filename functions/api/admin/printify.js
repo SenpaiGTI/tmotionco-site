@@ -19,9 +19,7 @@ async function pf(env, path, options = {}) {
   let data;
   try { data = JSON.parse(text); } catch { data = text; }
   if (!res.ok) {
-    const err = new Error(`Printify ${path} -> ${res.status}: ${JSON.stringify(data).slice(0, 500)}`);
-    err.data = data;
-    throw err;
+    throw new Error(`Printify request failed (${res.status})`);
   }
   return data;
 }
@@ -72,14 +70,11 @@ export async function onRequestGet({ request, env }) {
       return json(list.map((p) => ({ id: p.id, title: p.title, visible: p.visible })));
     }
     if (action === "delete_product") {
-      const shopId = await getShopId(env);
-      const productId = url.searchParams.get("product_id");
-      await pf(env, `/shops/${shopId}/products/${productId}.json`, { method: "DELETE" });
-      return json({ deleted: productId });
+      return json({ error: "Use POST for delete_product" }, 405);
     }
     return json({ error: "unknown action" }, 400);
-  } catch (err) {
-    return json({ error: err.message, data: err.data }, 500);
+  } catch {
+    return json({ error: "Catalog operation failed." }, 502);
   }
 }
 
@@ -87,9 +82,16 @@ export async function onRequestPost({ request, env }) {
   if (!authed(request, env)) return new Response("unauthorized", { status: 401 });
   const url = new URL(request.url);
   const action = url.searchParams.get("action");
-  const body = await request.json();
-
   try {
+    if (action === "delete_product") {
+      const productId = url.searchParams.get("product_id");
+      if (!productId || !/^[\w-]{1,100}$/.test(productId)) return json({ error: "Invalid product" }, 400);
+      const shopId = await getShopId(env);
+      await pf(env, `/shops/${shopId}/products/${productId}.json`, { method: "DELETE" });
+      return json({ deleted: productId });
+    }
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object") return json({ error: "Invalid request" }, 400);
     if (action === "upload") {
       // body: { file_name, contents (base64, no data: prefix) }
       const result = await pf(env, "/uploads/images.json", {
@@ -144,11 +146,11 @@ export async function onRequestPost({ request, env }) {
     }
 
     return json({ error: "unknown action" }, 400);
-  } catch (err) {
-    return json({ error: err.message, data: err.data }, 500);
+  } catch {
+    return json({ error: "Catalog operation failed." }, 502);
   }
 }
 
 function json(data, status = 200) {
-  return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
+  return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 }
