@@ -81,13 +81,14 @@
     }
     if (active === 'home' && !painted) paintTrails();
     if (active === 'clients' && project) target = document.getElementById('project-' + project);
+    if (active === 'artists' && project === 'roster') target = $('#roster');
     if (active === 'artists' && requests.has(project)) {
       chooseRequest(project);
       target = $('#artist-request');
     }
     if (active === 'games' && project === 'field-guide') target = $('#field-guide');
     const label = active === 'games' ? 'Fort Garceno | Games' :
-      active === 'artists' ? (target ? $('#request-title').textContent : 'Artists | CHAMPYON') :
+      active === 'artists' ? (requests.has(project) ? $('#request-title').textContent : 'Artist management & booking') :
       target ? target.querySelector('h3').textContent :
       $('nav [data-link="' + active + '"]:not(.brand)')?.textContent || page.querySelector('h2')?.textContent;
     document.title = active === 'home' ? defaultTitle : label + ' | Trevino Motion Co.';
@@ -100,7 +101,7 @@
     }
     updateBars();
     if (active === 'merch' && !merchModule) {
-      merchModule = import('./merch.js?v=20261226.3').catch(() => {
+      merchModule = import('./merch.js?v=20261226.4').catch(() => {
         merchModule = null;
         $('#merch-status').textContent = 'Store unavailable. Select Merch to try again.';
       });
@@ -237,7 +238,7 @@
 
   // The short silent H.264 preview is stored as a text asset. Fetch and decode
   // only after explicit play, keeping the homepage and still gallery video-free.
-  const film = $('#prologue-film');
+  const film = $('#model-film');
   const filmButton = $('#show-clip');
   const filmStatus = $('#film-status');
   let filmURL;
@@ -247,14 +248,14 @@
     film.removeAttribute('src');
     film.hidden = true;
     filmButton.hidden = false;
-    filmStatus.textContent = 'The cinematic could not load. Select Play cinematic to try again.';
+    filmStatus.textContent = 'Couldn’t load the video. Select Play model showcase to try again.';
   }
   film.addEventListener('error', filmError);
   filmButton.addEventListener('click', async () => {
     filmButton.disabled = true;
-    filmStatus.textContent = 'Loading cinematic…';
+    filmStatus.textContent = 'Loading model showcase…';
     try {
-      const response = await fetch('bus-six.mp4.b64');
+      const response = await fetch('fort-garceno.mp4.b64');
       if (!response.ok) throw Error('Video unavailable');
       const binary = atob(await response.text());
       const bytes = new Uint8Array(binary.length);
@@ -375,8 +376,8 @@
   const shots = all('.portfolio-shot');
   const slides = [
     ['studio', 'Trevino Motion Co.', 'Creative studio', '.hero-mark'],
-    ['mbe', 'MBE Construction', 'Campaign artwork', '.mbe .poster img'],
-    ['bbq', 'C’s Southern Secrets BBQ', 'Brand identity', '.bbq .poster img'],
+    ['mbe', 'MBE Construction', 'Remodel walkthrough', '#project-mbe img[src="mbe-remodel.svg"]'],
+    ['bbq', 'C’s Southern Secrets BBQ', 'Holiday illustration', '#project-bbq img[src="southern-holiday.svg"]'],
     ['wrench', 'NorthWrench Mobile Auto', 'Web design', '.wrench .poster img'],
     ['finale', 'Move people.', 'Move business.']
   ];
@@ -453,7 +454,9 @@
   function openViewer(asReel, start = 0) {
     reel = asReel;
     if (reel) {
-      for (const image of all('.poster img')) {
+      for (const [,,, selector] of slides) {
+        if (!selector) continue;
+        const image = $(selector);
         image.loading = 'eager';
         loadImage(image);
       }
