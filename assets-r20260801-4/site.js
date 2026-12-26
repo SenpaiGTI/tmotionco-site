@@ -83,7 +83,7 @@
       else link.removeAttribute('aria-current');
     }
     let target;
-    if (active !== 'games') film.pause();
+    if (active !== 'games') pauseFilms();
     if (active !== 'clients') {
       for (const button of all('.load-feed[aria-expanded="true"]')) button.click();
     }
@@ -102,11 +102,11 @@
       const preset = [...quoteService.options].find(option => option.dataset.project === project);
       if (preset) {
         quoteService.value = preset.value;
-        $('#q-budget').value = 'One-time project only';
+        $('#q-budget').value = preset.dataset.budget || 'One-time project only';
         form.dispatchEvent(new Event('input'));
       }
     }
-    const label = active === 'games' ? 'Fort Garceno | Games' :
+    const label = active === 'games' ? 'PVT.MAGGOT | Games' :
       active === 'artists' ? (requests.has(project) ? $('#request-title').textContent : 'Artist management & booking') :
       target ? target.querySelector('h2, h3')?.textContent || 'Services' :
       $('nav [data-link="' + active + '"]:not(.brand)')?.textContent || page.querySelector('h2')?.textContent;
@@ -174,9 +174,10 @@
   const form = $('#quote-form');
   const quoteService = $('#q-service');
   quoteService.addEventListener('change', () => {
-    const preset = quoteService.selectedOptions[0].dataset.project;
-    if (preset) $('#q-budget').value = 'One-time project only';
-    if (active === 'quote') history.replaceState(history.state, '', preset ? '#quote/' + preset : '#quote');
+    const preset = quoteService.selectedOptions[0];
+    const project = preset.dataset.project;
+    if (project) $('#q-budget').value = preset.dataset.budget || 'One-time project only';
+    if (active === 'quote') history.replaceState(history.state, '', project ? '#quote/' + project : '#quote');
   });
   const quoteStatus = $('#quote-status');
   const email = 'ethanjtrevino@tmotionco.com';
@@ -283,46 +284,102 @@
     });
   }
 
-  // The short silent H.264 preview is stored as a text asset. Fetch and decode
-  // only after explicit play, keeping the homepage and still gallery video-free.
-  const film = $('#model-film');
-  const filmButton = $('#show-clip');
-  const filmStatus = $('#film-status');
-  let filmURL;
-  function filmError() {
-    if (filmURL) URL.revokeObjectURL(filmURL);
-    filmURL = null;
-    film.removeAttribute('src');
-    film.hidden = true;
-    filmButton.hidden = false;
-    filmStatus.textContent = 'Couldn’t load the video. Select Play model showcase to try again.';
+  // Each part is an independently decodable slice of one MP4. Fetch only
+  // after play. Keep the native player for scrubbing, fullscreen and replay.
+  async function filmPart(path, signal) {
+    const response = await fetch(path, {signal});
+    if (!response.ok) throw Error('Missing trailer media');
+    const text = await response.text();
+    if (Uint8Array.fromBase64) return Uint8Array.fromBase64(text);
+    const binary = atob(text);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
   }
-  film.addEventListener('error', filmError);
-  filmButton.addEventListener('click', async () => {
-    filmButton.disabled = true;
-    filmStatus.textContent = 'Loading model showcase…';
-    try {
-      const response = await fetch('fort-garceno.mp4.b64');
-      if (!response.ok) throw Error('Video unavailable');
-      const binary = atob(await response.text());
-      const bytes = new Uint8Array(binary.length);
-      for (let i=0; i<bytes.length; i++) bytes[i] = binary.charCodeAt(i);
-      filmURL = URL.createObjectURL(new Blob([bytes], {type:'video/mp4'}));
-      film.src = filmURL;
-      film.hidden = false;
-      filmButton.hidden = true;
-      filmStatus.textContent = '';
-      if (active === 'games' && !document.hidden) {
+
+  const gamePlayers = [];
+  function pauseFilms(except) {
+    for (const player of gamePlayers) {
+      if (player !== except) player.pause();
+    }
+  }
+
+  function setupFilm(id, parts) {
+    const film = document.getElementById(id);
+    if (!film) return;
+    const figure = film.closest('figure');
+    const poster = figure.querySelector('button');
+    const status = figure.querySelector('[role="status"]');
+    const controls = all('button[aria-controls="' + id + '"]');
+    let pending;
+    let url;
+
+    function busy(loading) {
+      for (const control of controls) control.disabled = loading;
+      figure.setAttribute('aria-busy', String(loading));
+    }
+
+    function pause() {
+      pending?.abort();
+      pending = null;
+      film.pause();
+      busy(false);
+      status.textContent = '';
+    }
+    const player = {pause};
+    gamePlayers.push(player);
+    const archive = figure.closest('details');
+    archive?.addEventListener('toggle', () => { if (!archive.open) pause(); });
+
+    function retry() {
+      pause();
+      if (url) URL.revokeObjectURL(url);
+      url = null;
+      film.removeAttribute('src');
+      film.hidden = true;
+      poster.hidden = false;
+      status.textContent = 'Couldn’t load the video. Press Play to retry.';
+    }
+    film.addEventListener('error', retry);
+    film.addEventListener('play', () => pauseFilms(player));
+    film.addEventListener('playing', () => { status.textContent = ''; });
+
+    async function play(event) {
+      const button = event.currentTarget;
+      const start = Number(button.dataset.cue || 0);
+      pauseFilms(player);
+      if (button !== poster) figure.scrollIntoView({block:'center'});
+      const request = new AbortController();
+      pending = request;
+      try {
+        if (!url) {
+          busy(true);
+          status.textContent = 'Loading video…';
+          const data = await Promise.all(parts.map(part => filmPart(part, request.signal)));
+          if (request.signal.aborted) return;
+          url = URL.createObjectURL(new Blob(data, {type:'video/mp4'}));
+          film.src = url;
+          film.hidden = false;
+          poster.hidden = true;
+          busy(false);
+        }
+        status.textContent = '';
+        film.currentTime = start;
         film.focus({preventScroll:true});
-        await film.play().catch(error => {
-          if (error.name === 'NotAllowedError') filmStatus.textContent = 'Press Play in the video controls.';
-          else if (error.name !== 'AbortError') throw error;
-        });
+        await film.play();
+      } catch (error) {
+        if (pending !== request || error.name === 'AbortError') return;
+        if (error.name === 'NotAllowedError') status.textContent = 'Press Play in the video controls.';
+        else retry();
+      } finally {
+        if (pending === request) pending = null;
       }
-    } catch { filmError(); }
-    finally { filmButton.disabled = false; }
-  });
-  film.addEventListener('playing', () => { filmStatus.textContent = ''; });
+    }
+
+    controls.forEach(button => button.addEventListener('click', play));
+  }
+  setupFilm('game-film', Array.from({length:6}, (_, n) => 'pvt-maggot-' + n + '.b64'));
+  setupFilm('model-film', ['fort-garceno.mp4.b64']);
 
   // Only fetch work as the visitor approaches it. The reel also resolves
   // deferred sources itself when played before scrolling the homepage.
@@ -577,7 +634,7 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       playback(false);
-      film.pause();
+      pauseFilms();
     }
   });
   route(false);
