@@ -13,6 +13,14 @@
   const home = pages.get('home');
   let active, scrollFrame, merchModule;
 
+  // Let the site render in the fallback face even when the font provider is slow.
+  const font = $('#studio-font');
+  if (font) {
+    const applyFont = () => { font.media = 'all'; };
+    if (font.sheet) applyFont();
+    else font.addEventListener('load', applyFont, {once:true});
+  }
+
   function menu(open) {
     nav.classList.toggle('menu-open', open);
     $('#navlinks').classList.toggle('open', open);
