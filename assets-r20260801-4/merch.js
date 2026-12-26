@@ -13,13 +13,14 @@
   }
 
   async function request(path, options) {
-    const response = await fetch(path, { ...options, signal: AbortSignal.timeout(20000) });
+    const signal = typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(20000) : undefined;
+    const response = await fetch(path, { ...options, signal });
     const data = await response.json();
     if (!response.ok || data.error) throw new Error(data.error || 'Store unavailable');
     return data;
   }
 
-  function productCard(product, index) {
+  function productCard(product, index, previewOnly) {
     const card = element('article', 'merch-card');
     card.style.animationDelay = Math.min(index, 5) * 0.05 + 's';
     const media = element('div', 'merch-img-wrap');
@@ -53,6 +54,11 @@
     }
     update();
     select.addEventListener('change', update);
+
+    if (previewOnly) {
+      buy.remove();
+      return card;
+    }
 
     function unlock() {
       buy.disabled = select.disabled = false;
@@ -91,9 +97,15 @@
       return card;
     }));
     try {
-      const { products } = await request('/api/products');
+      const { products, previewOnly } = await request('/api/products');
       const available = products.filter(p => p.variants?.length);
-      grid.replaceChildren(...available.map(productCard));
+      grid.replaceChildren(...available.map((item, i) => productCard(item, i, previewOnly)));
+      if (previewOnly) {
+        banner.className = 'merch-banner show success';
+        const shop = element('a', 'text-link', 'Visit the live shop');
+        shop.href = 'https://tmotionco.com/#merch';
+        banner.replaceChildren('Catalog preview only. ', shop, ' to purchase.');
+      }
       status.textContent = available.length ? '' : 'No products available right now. Check back soon.';
     } catch {
       loaded = false;
