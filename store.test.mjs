@@ -48,7 +48,7 @@ test('unconfigured branch previews use only the public read-only catalog', async
   replies = [[{products:[product]}]];
   const response = await catalog({request:new Request(url),env:{}});
   assert.deepEqual(await response.json(), {products:[product],previewOnly:true});
-  assert.deepEqual(calls, [{url:'https://tmotionco.com/api/products',redirect:'error'}]);
+  assert.deepEqual(calls, [{url:'https://tmotionco.com/api/products'}]);
 });
 test('missing keys never cause a production loop or unconfigured checkout', async () => {
   const live = new Request('https://tmotionco.com/api/products');
