@@ -22,7 +22,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
 <link id="studio-font" media="print" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&amp;family=Instrument+Serif:ital@1&amp;family=Inter:wght@400..900&amp;display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets-r20260801-4/site.css?v=20261226.10">
+<link rel="stylesheet" href="assets-r20260801-4/site.css?v=20261226.11">
 </head>
 <body>
 
@@ -1121,39 +1121,25 @@
 <section class="page" id="page-contact">
   <div class="page-hero">
     <div class="wrap">
-      <span class="mono">Let's Talk</span>
-      <h2>Let’s talk about your project.</h2>
-      <p class="sub">Choose an open time and book directly with Ethan. Your meeting is added to Google Calendar automatically.</p>
+      <span class="mono">Daily · 4–8 PM Central</span>
+      <h2>Book a free <em>planning call.</em></h2>
+      <p>Choose a time for a 30-minute call with Ethan. Google will email you a confirmation and a Google Meet link.</p>
     </div>
   </div>
 
-  <section class="tight reveal">
+  <section class="tight" aria-label="Schedule a call with Ethan">
     <div class="wrap">
-      <div class="meeting-booker">
-        <div class="meeting-intro">
-          <span class="mono">Request a Meeting</span>
-          <h2>Choose a time that works.</h2>
-          <p>Book directly on Ethan's Trevino Motion Co. calendar. Google will reserve the time, send both sides a confirmation, and create the Google Meet link automatically.</p>
-          <div class="booking-pills" aria-label="Meeting details">
-            <span>30 minutes</span>
-            <span>Every day</span>
-            <span>4:00–8:00 PM Central</span>
-            <span>Google Meet</span>
-          </div>
-          <div class="booking-actions">
-            <a class="btn-primary" href="https://calendar.app.google/GjcxoKztfy8wtCyf8" target="_blank" rel="noopener">View Available Times</a>
-            <a class="btn-outline" href="tel:+15072008405">Call or Text 507-200-8405</a>
-            <a class="btn-outline" href="mailto:ethanjtrevino@tmotionco.com?subject=Meeting%20Request">Email Ethan Instead</a>
-          </div>
-        </div>
-        <aside class="booking-availability" aria-label="How booking works">
-          <span class="mono">What Happens Next</span>
-          <ol class="booking-steps">
-            <li><strong>Pick an open slot.</strong><span>Only times that do not conflict with Ethan's calendar are shown.</span></li>
-            <li><strong>Enter your details.</strong><span>Google sends an immediate calendar invitation and confirmation email.</span></li>
-            <li><strong>Join from anywhere.</strong><span>Your confirmation includes the private Google Meet link.</span></li>
-          </ol>
-        </aside>
+      <div class="booking-frame">
+        <template id="booking-template">
+          <iframe class="booking-calendar" title="Book a 30-minute Google Meet call with Ethan Trevino"
+            src="https://calendar.google.com/calendar/appointments/schedules/AcZssZ0-sT3VIzxvLZJZ-FIX-2u0yj_1MMosQGP5WFTNXwMOb02oAF4swtRANYWYCnyaJQwP_z5MRp-m?gv=true"
+            height="680" referrerpolicy="no-referrer"></iframe>
+        </template>
+      </div>
+      <div class="booking-actions">
+        <a class="text-link" href="https://calendar.app.google/GjcxoKztfy8wtCyf8" target="_blank" rel="noopener">Open in Google Calendar <span aria-hidden="true">&nbsp;↗</span></a>
+        <a class="text-link" href="tel:+15072008405">Call or text 507-200-8405</a>
+        <a class="text-link" href="mailto:ethanjtrevino@tmotionco.com?subject=Meeting%20Request">Email Ethan</a>
       </div>
 
       <div class="social-pages" aria-labelledby="facebook-pages-title">
@@ -1192,16 +1178,16 @@
 
   <section class="tight legal-page">
     <div class="wrap legal-wrap">
-      <div class="legal-meta"><span>Effective August 1, 2026</span><span>Last updated August 1, 2026</span></div>
+      <div class="legal-meta"><span>Effective August 1, 2026</span><span>Last updated December 26, 2026</span></div>
       <div class="legal-notice">
-        <p>Trevino Motion Co. ("TMC," "we," "us," or "our") respects your privacy. This policy applies to tmotionco.com and explains the limited information involved when you browse the site, contact us, or use an external booking or social-media feature.</p>
+        <p>Trevino Motion Co. ("TMC," "we," "us," or "our") respects your privacy. This policy applies to tmotionco.com and explains the limited information involved when you browse the site, contact us, or use a booking or social-media feature.</p>
       </div>
 
       <article class="legal-section">
         <h2>1. Information involved</h2>
         <p><strong>Information you choose to provide.</strong> If you email us or schedule a meeting, we may receive your name, email address, company name, meeting details, project information, and anything else you include.</p>
         <p><strong>Basic website activity.</strong> Our hosting and security provider may process standard technical information such as IP address, browser type, device information, requested pages, timestamps, and security events to deliver and protect the website.</p>
-        <p><strong>Third-party features.</strong> This site links to Google Calendar, Facebook, TikTok, and X and may display Facebook Page Plugin feeds. Those services may receive technical information or set cookies according to their own policies when you use or view their features.</p>
+        <p><strong>Third-party features.</strong> When you open the contact page, Google Calendar loads the booking form and receives the details you enter. This site also links to Facebook, TikTok, and X and may display Facebook Page Plugin feeds. Those services may receive technical information or set cookies according to their own policies when you use or view their features.</p>
       </article>
 
       <article class="legal-section">
@@ -1368,7 +1354,7 @@
   <a href="#contact" class="btn-primary" data-link="contact">Book a Free Call</a>
 </div>
 
-<script src="assets-r20260801-4/site.js?v=20261226.10" defer></script>
+<script src="assets-r20260801-4/site.js?v=20261226.11" defer></script>
 
 </body>
 </html>
