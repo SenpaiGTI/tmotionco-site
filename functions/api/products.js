@@ -36,7 +36,7 @@ export async function onRequestGet({ request, env }) {
     // Never forward preview headers or shopper data, or recurse on the live host.
     if (!env.PRINTIFY_API_TOKEN && request && new URL(request.url).hostname.endsWith(".tmotionco.pages.dev")) {
       const live = await fetch("https://tmotionco.com/api/products", { redirect: "error" });
-      if (!live.ok) throw new Error("Catalog unavailable");
+      if (!live.ok) return Response.json({ error: "Public catalog unavailable." }, { status: 503 });
       const { products } = await live.json();
       if (!Array.isArray(products)) throw new Error("Unexpected catalog");
       return Response.json({ products, previewOnly: true }, {
