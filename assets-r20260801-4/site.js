@@ -95,9 +95,12 @@
       target = $('#artist-request');
     }
     if (active === 'games' && project === 'field-guide') target = $('#field-guide');
+    if (active === 'services' && ['marketing', 'plans'].includes(project)) {
+      target = document.getElementById('service-' + project);
+    }
     const label = active === 'games' ? 'Fort Garceno | Games' :
       active === 'artists' ? (requests.has(project) ? $('#request-title').textContent : 'Artist management & booking') :
-      target ? target.querySelector('h3').textContent :
+      target ? target.querySelector('h2, h3')?.textContent || 'Services' :
       $('nav [data-link="' + active + '"]:not(.brand)')?.textContent || page.querySelector('h2')?.textContent;
     document.title = active === 'home' ? defaultTitle : label + ' | Trevino Motion Co.';
     menu(false);
@@ -243,6 +246,28 @@
     return { subject, body: lines.concat('', data.get('details')).join('\n') };
   });
   chooseRequest(inquiry.value);
+
+  // Move one reflection over the service artwork. No work on scroll or at rest.
+  const finePointer = matchMedia('(hover:hover) and (pointer:fine)');
+  for (const panel of all('.discipline')) {
+    const gleam = panel.querySelector('.reflection');
+    let frame = 0;
+    panel.addEventListener('pointermove', event => {
+      if (frame || reduced.matches || !finePointer.matches) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const bounds = panel.getBoundingClientRect();
+        const x = (event.clientX - bounds.left) / bounds.width - 0.5;
+        const y = (event.clientY - bounds.top) / bounds.height - 0.5;
+        gleam.style.transform = `translate(${x * 90}%, ${y * 75}%)`;
+      });
+    });
+    panel.addEventListener('pointerleave', () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      gleam.style.removeProperty('transform');
+    });
+  }
 
   // The short silent H.264 preview is stored as a text asset. Fetch and decode
   // only after explicit play, keeping the homepage and still gallery video-free.
