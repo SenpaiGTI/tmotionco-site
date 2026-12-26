@@ -390,6 +390,18 @@ section h2{font-size:clamp(30px, 4.6vw, 56px); max-width:820px; margin-bottom:20
   .booking-actions { gap:2px 22px; margin-top:12px; }
   .booking-actions a:first-child { flex-basis:100%; }
 }
+/* Google's two time columns need about 340px, even on the smallest phones. */
+@media(max-width:374px) {
+  .booking-frame { margin-inline:calc(0px - var(--gutter)); }
+  .booking-calendar { border-radius:0; }
+}
+@media(max-width:354px) {
+  .booking-frame { height:clamp(640px,100svh - 90px,800px); overflow:hidden; }
+  .booking-calendar {
+    --scale:.89; width:calc(100% / var(--scale)); height:calc(100% / var(--scale));
+    transform:scale(var(--scale)); transform-origin:top left;
+  }
+}
 .social-pages{margin-top:78px; padding-top:58px; border-top:1px solid var(--line);}
 .social-head{display:grid; grid-template-columns:minmax(0,.72fr) minmax(0,1.28fr); gap:24px 42px; align-items:end;}
 .social-head .mono{grid-column:1/-1;}
